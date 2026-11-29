@@ -5,7 +5,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
   StatusBar,
   Platform,
 } from 'react-native';
@@ -13,33 +12,38 @@ import { COLORS, SIZES } from './src/constants/theme';
 import {
   loadTasksFromStorage,
   saveTasksToStorage,
+  INITIAL_SAMPLE_TASKS,
 } from './src/storage/taskStorage';
 import DashboardScreen from './src/screens/DashboardScreen';
 import TasksScreen from './src/screens/TasksScreen';
 import AddTaskModal from './src/screens/AddTaskModal';
 
 export default function App() {
-  const [tasks, setTasks] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  // Initialize with sample tasks immediately so the app never hangs on loading screen
+  const [tasks, setTasks] = useState(INITIAL_SAMPLE_TASKS);
   const [currentTab, setCurrentTab] = useState('DASHBOARD'); // 'DASHBOARD' | 'TASKS'
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
-  // Prevent initial empty state from overwriting saved tasks
+  // Prevent initial mount from overwriting storage
   const isInitialMount = useRef(true);
 
   // 1. Restore saved tasks on startup
   useEffect(() => {
+    let isMounted = true;
     async function initializeAppData() {
       try {
         const storedTasks = await loadTasksFromStorage();
-        setTasks(storedTasks);
+        if (isMounted && storedTasks && storedTasks.length > 0) {
+          setTasks(storedTasks);
+        }
       } catch (err) {
-        console.error('Error restoring tasks:', err);
-      } finally {
-        setIsLoading(false);
+        console.warn('CampusMate: Using default tasks fallback', err);
       }
     }
     initializeAppData();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // 2. Persist tasks to AsyncStorage whenever tasks state changes
@@ -69,16 +73,6 @@ export default function App() {
   const handleDeleteTask = (taskId) => {
     setTasks((prevTasks) => prevTasks.filter((task) => task.id !== taskId));
   };
-
-  if (isLoading) {
-    return (
-      <SafeAreaView style={styles.loadingContainer}>
-        <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Loading CampusMate Lite...</Text>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -165,18 +159,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.card,
     paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: SIZES.sm,
-    color: COLORS.textSecondary,
-    fontWeight: '600',
   },
   screenContainer: {
     flex: 1,
